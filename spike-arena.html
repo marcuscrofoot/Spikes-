@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Spike Arena</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        :root {
+            --bg-dark: #0a0a0f;
+            --bg-grid: #12121a;
+            --neon-red: #ff073a;
+            --neon-blue: #00d4ff;
+            --neon-green: #39ff14;
+            --neon-yellow: #fff01f;
+            --neon-purple: #bf00ff;
+            --neon-orange: #ff6b00;
+            --warning: #ff073a;
+            --obstacle: #2a2a3a;
+            --text: #ffffff;
+        }
+
+        body {
+            background: var(--bg-dark);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Share Tech Mono', monospace;
+            color: var(--text);
+            overflow: hidden;
+        }
+
+        h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(1.5rem, 5vw, 2.5rem);
+            text-transform: uppercase;
+            letter-spacing: 0.3em;
+            margin-bottom: 1rem;
+            background: linear-gradient(90deg, var(--neon-red), var(--neon-purple), var(--neon-blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: 0 0 30px rgba(255, 7, 58, 0.5);
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from { filter: drop-shadow(0 0 5px var(--neon-red)); }
+            to { filter: drop-shadow(0 0 20px var(--neon-purple)); }
+        }
+
+        #lobby {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.5rem;
+            padding: 2rem;
+        }
+
+        .btn {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1rem;
+            padding: 1rem 2rem;
+            border: 2px solid var(--neon-blue);
+            background: transparent;
+            color: var(--neon-blue);
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn:hover, .btn:active {
+            background: var(--neon-blue);
+            color: var(--bg-dark);
+            box-shadow: 0 0 30px var(--neon-blue);
+        }
+
+        .btn.secondary {
+            border-color: var(--neon-purple);
+            color: var(--neon-purple);
+        }
+
+        .btn.secondary:hover, .btn.secondary:active {
+            background: var(--neon-purple);
+            color: var(--bg-dark);
+            box-shadow: 0 0 30px var(--neon-purple);
+        }
+
+        input {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 1.2rem;
+            padding: 0.8rem 1.5rem;
+            background: var(--bg-grid);
+            border: 2px solid var(--neon-blue);
+            color: var(--text);
+            text-align: center;
+            width: 200px;
+            outline: none;
+        }
+
+        input:focus {
+            box-shadow: 0 0 20px var(--neon-blue);
+        }
+
+        #game-container {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem;
+            width: 100%;
+            max-width: 500px;
+        }
+
+        #status-bar {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            font-size: 0.9rem;
+            padding: 0 0.5rem;
+        }
+
+        #players-list {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .player-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.3rem 0.6rem;
+            border-radius: 4px;
+            background: rgba(255,255,255,0.05);
+        }
+
+        .player-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .hearts {
+            color: var(--neon-red);
+            font-size: 0.8rem;
+        }
+
+        #arena {
+            display: grid;
+            gap: 2px;
+            background: var(--bg-grid);
+            padding: 4px;
+            border: 3px solid #333;
+            box-shadow: 0 0 40px rgba(0, 212, 255, 0.2), inset 0 0 60px rgba(0, 0, 0, 0.8);
+        }
+
+        .cell {
+            width: clamp(28px, 8vw, 40px);
+            height: clamp(28px, 8vw, 40px);
+            background: var(--bg-dark);
+            position: relative;
+            transition: background 0.1s ease;
+        }
+
+        .cell.warning-row, .cell.warning-col {
+            animation: warningPulse 0.3s ease-in-out infinite alternate;
+        }
+
+        @keyframes warningPulse {
+            from { background: rgba(255, 7, 58, 0.1); }
+            to { background: rgba(255, 7, 58, 0.4); }
+        }
+
+        .cell.obstacle {
+            background: var(--obstacle);
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.8);
+        }
+
+        .cell.obstacle::after {
+            content: '';
+            position: absolute;
+            inset: 4px;
+            background: linear-gradient(135deg, #3a3a4a 0%, #1a1a2a 100%);
+            border-radius: 2px;
+        }
+
+        .spike {
+            position: absolute;
+            inset: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 5;
+        }
+
+        .spike-horizontal {
+            background: linear-gradient(90deg, transparent, var(--neon-red), var(--neon-red), transparent);
+            clip-path: polygon(0% 50%, 15% 0%, 35% 50%, 55% 0%, 75% 50%, 95% 0%, 100% 50%, 95% 100%, 75% 50%, 55% 100%, 35% 50%, 15% 100%);
+            animation: spikeGlow 0.2s ease-in-out infinite alternate;
+        }
+
+        .spike-vertical {
+            background: linear-gradient(180deg, transparent, var(--neon-red), var(--neon-red), transparent);
+            clip-path: polygon(50% 0%, 0% 15%, 50% 35%, 0% 55%, 50% 75%, 0% 95%, 50% 100%, 100% 95%, 50% 75%, 100% 55%, 50% 35%, 100% 15%);
+            animation: spikeGlow 0.2s ease-in-out infinite alternate;
+        }
+
+        @keyframes spikeGlow {
+            from { filter: drop-shadow(0 0 3px var(--neon-red)); }
+            to { filter: drop-shadow(0 0 8px var(--neon-red)) brightness(1.3); }
+        }
+
+        .player {
+            position: absolute;
+            inset: 4px;
+            border-radius: 50%;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.7rem;
+            font-weight: 900;
+            color: var(--bg-dark);
+            transition: transform 0.1s ease;
+        }
+
+        .player.hit {
+            animation: hitFlash 0.3s ease;
+        }
+
+        @keyframes hitFlash {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.3; transform: scale(0.8); }
+        }
+
+        .player.dead {
+            opacity: 0.3;
+            filter: grayscale(1);
+        }
+
+        #controls {
+            display: grid;
+            grid-template-areas: 
+                ". up ."
+                "left . right"
+                ". down .";
+            gap: 8px;
+            margin-top: 1rem;
+        }
+
+        .control-btn {
+            width: clamp(50px, 15vw, 70px);
+            height: clamp(50px, 15vw, 70px);
+            background: var(--bg-grid);
+            border: 2px solid var(--neon-blue);
+            color: var(--neon-blue);
+            font-size: 1.5rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s ease;
+        }
+
+        .control-btn:hover, .control-btn:active {
+            background: var(--neon-blue);
+            color: var(--bg-dark);
+            box-shadow: 0 0 20px var(--neon-blue);
+        }
+
+        #up { grid-area: up; }
+        #down { grid-area: down; }
+        #left { grid-area: left; }
+        #right { grid-area: right; }
+
+        #game-code {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.5rem;
+            color: var(--neon-yellow);
+            letter-spacing: 0.3em;
+        }
+
+        #waiting {
+            text-align: center;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+
+        #winner-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 100;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2rem;
+        }
+
+        #winner-text {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(2rem, 8vw, 4rem);
+            text-transform: uppercase;
+            animation: winnerGlow 0.5s ease-in-out infinite alternate;
+        }
+
+        @keyframes winnerGlow {
+            from { 
+                text-shadow: 0 0 10px currentColor;
+                transform: scale(1);
+            }
+            to { 
+                text-shadow: 0 0 40px currentColor, 0 0 80px currentColor;
+                transform: scale(1.05);
+            }
+        }
+
+        .share-code {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-top: 1rem;
+        }
+
+        .share-code span {
+            font-size: 0.9rem;
+            color: #888;
+        }
+
+        #game-speed {
+            font-size: 0.8rem;
+            color: var(--neon-yellow);
+        }
+    </style>
+</head>
+<body>
+    <div id="lobby">
+        <h1>Spike Arena</h1>
+        <button class="btn" id="create-btn">Create Game</button>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <input type="text" id="join-code" placeholder="CODE" maxlength="4" style="width: 100px;">
+            <button class="btn secondary" id="join-btn">Join</button>
+        </div>
+        <div class="share-code" style="display: none;" id="share-section">
+            <span>Share code:</span>
+            <span id="game-code">----</span>
+        </div>
+        <div id="waiting" style="display: none;">Waiting for players...</div>
+        <button class="btn" id="start-btn" style="display: none;">Start Game</button>
+    </div>
+
+    <div id="game-container">
+        <div id="status-bar">
+            <div id="players-list"></div>
+            <div id="game-speed">Speed: 1x</div>
+        </div>
+        <div id="arena"></div>
+        <div id="controls">
+            <button class="control-btn" id="up">▲</button>
+            <button class="control-btn" id="left">◄</button>
+            <button class="control-btn" id="right">►</button>
+            <button class="control-btn" id="down">▼</button>
+        </div>
+    </div>
+
+    <div id="winner-overlay">
+        <div id="winner-text">Winner!</div>
+        <button class="btn" id="play-again-btn">Play Again</button>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <script>
+        // Firebase config
+        const firebaseConfig = {
+            apiKey: "AIzaSyBPmV-jKniqvKkjZolLNadEbDrhQSltYOE",
+            authDomain: "fakeartist-madi.firebaseapp.com",
+            databaseURL: "https://fakeartist-madi-default-rtdb.firebaseio.com",
+            projectId: "fakeartist-madi",
+            storageBucket: "fakeartist-madi.appspot.com",
+            messagingSenderId: "1050633067872",
+            appId: "1:1050633067872:web:5edf4e1b1c9d5f8a9c9b8d"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // Game constants
+        const GRID_SIZE = 10;
+        const MAX_HITS = 5;
+        const INITIAL_SPIKE_INTERVAL = 3000;
+        const MIN_SPIKE_INTERVAL = 800;
+        const WARNING_TIME = 1500;
+        const SPIKE_SPEED = 80; // ms per cell
+
+        const PLAYER_COLORS = ['var(--neon-blue)', 'var(--neon-green)', 'var(--neon-yellow)', 'var(--neon-purple)', 'var(--neon-orange)'];
+
+        // Predefined obstacles (2x2 blocks)
+        const OBSTACLES = [
+            {x: 2, y: 2}, {x: 3, y: 2}, {x: 2, y: 3}, {x: 3, y: 3},
+            {x: 6, y: 2}, {x: 7, y: 2}, {x: 6, y: 3}, {x: 7, y: 3},
+            {x: 2, y: 6}, {x: 3, y: 6}, {x: 2, y: 7}, {x: 3, y: 7},
+            {x: 6, y: 6}, {x: 7, y: 6}, {x: 6, y: 7}, {x: 7, y: 7},
+            {x: 4, y: 4}, {x: 5, y: 4}, {x: 4, y: 5}, {x: 5, y: 5}
+        ];
+
+        // Game state
+        let gameId = null;
+        let playerId = null;
+        let isHost = false;
+        let gameRef = null;
+        let gameState = null;
+        let spikeInterval = null;
+        let localSpikes = []; // For rendering
+
+        // DOM elements
+        const lobby = document.getElementById('lobby');
+        const gameContainer = document.getElementById('game-container');
+        const arena = document.getElementById('arena');
+        const playersList = document.getElementById('players-list');
+        const gameCodeDisplay = document.getElementById('game-code');
+        const shareSection = document.getElementById('share-section');
+        const waitingText = document.getElementById('waiting');
+        const startBtn = document.getElementById('start-btn');
+        const winnerOverlay = document.getElementById('winner-overlay');
+        const winnerText = document.getElementById('winner-text');
+        const gameSpeedDisplay = document.getElementById('game-speed');
+
+        // Generate game code
+        function generateCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 4; i++) {
+                code += chars[Math.floor(Math.random() * chars.length)];
+            }
+            return code;
+        }
+
+        // Generate player ID
+        function generatePlayerId() {
+            return Math.random().toString(36).substr(2, 9);
+        }
+
+        // Check if cell is an obstacle
+        function isObstacle(x, y) {
+            return OBSTACLES.some(o => o.x === x && o.y === y);
+        }
+
+        // Get random spawn position (not on obstacle)
+        function getSpawnPosition() {
+            let x, y;
+            do {
+                x = Math.floor(Math.random() * GRID_SIZE);
+                y = Math.floor(Math.random() * GRID_SIZE);
+            } while (isObstacle(x, y));
+            return {x, y};
+        }
+
+        // Create game
+        document.getElementById('create-btn').addEventListener('click', async () => {
+            gameId = generateCode();
+            playerId = generatePlayerId();
+            isHost = true;
+
+            const spawn = getSpawnPosition();
+
+            gameRef = db.ref(`spike-arena/${gameId}`);
+            await gameRef.set({
+                state: 'waiting',
+                host: playerId,
+                players: {
+                    [playerId]: {
+                        x: spawn.x,
+                        y: spawn.y,
+                        hits: 0,
+                        alive: true,
+                        color: 0
+                    }
+                },
+                spikes: [],
+                currentSpeed: INITIAL_SPIKE_INTERVAL,
+                gameStartTime: null
+            });
+
+            gameCodeDisplay.textContent = gameId;
+            shareSection.style.display = 'flex';
+            waitingText.style.display = 'block';
+            startBtn.style.display = 'block';
+
+            listenToGame();
+        });
+
+        // Join game
+        document.getElementById('join-btn').addEventListener('click', async () => {
+            const code = document.getElementById('join-code').value.toUpperCase();
+            if (code.length !== 4) return alert('Enter 4-letter code');
+
+            gameId = code;
+            playerId = generatePlayerId();
+            gameRef = db.ref(`spike-arena/${gameId}`);
+
+            const snapshot = await gameRef.once('value');
+            if (!snapshot.exists()) {
+                return alert('Game not found');
+            }
+
+            const data = snapshot.val();
+            if (data.state !== 'waiting') {
+                return alert('Game already started');
+            }
+
+            const playerCount = Object.keys(data.players || {}).length;
+            const spawn = getSpawnPosition();
+
+            await gameRef.child(`players/${playerId}`).set({
+                x: spawn.x,
+                y: spawn.y,
+                hits: 0,
+                alive: true,
+                color: playerCount % PLAYER_COLORS.length
+            });
+
+            gameCodeDisplay.textContent = gameId;
+            shareSection.style.display = 'flex';
+            waitingText.style.display = 'block';
+
+            listenToGame();
+        });
+
+        // Start game (host only)
+        startBtn.addEventListener('click', async () => {
+            if (!isHost) return;
+            
+            await gameRef.update({
+                state: 'playing',
+                gameStartTime: Date.now()
+            });
+        });
+
+        // Listen to game changes
+        function listenToGame() {
+            gameRef.on('value', (snapshot) => {
+                gameState = snapshot.val();
+                if (!gameState) return;
+
+                updatePlayersDisplay();
+
+                if (gameState.state === 'waiting') {
+                    const count = Object.keys(gameState.players || {}).length;
+                    waitingText.textContent = `${count} player${count > 1 ? 's' : ''} in lobby...`;
+                    if (isHost && count > 1) {
+                        startBtn.style.display = 'block';
+                    }
+                } else if (gameState.state === 'playing') {
+                    lobby.style.display = 'none';
+                    gameContainer.style.display = 'flex';
+                    renderArena();
+
+                    // Host manages spikes
+                    if (isHost && !spikeInterval) {
+                        startSpikeLoop();
+                    }
+
+                    checkWinner();
+                } else if (gameState.state === 'finished') {
+                    showWinner();
+                }
+            });
+        }
+
+        // Update players display
+        function updatePlayersDisplay() {
+            if (!gameState || !gameState.players) return;
+
+            playersList.innerHTML = '';
+            Object.entries(gameState.players).forEach(([pid, player]) => {
+                const div = document.createElement('div');
+                div.className = 'player-status';
+                
+                const dot = document.createElement('div');
+                dot.className = 'player-dot';
+                dot.style.background = PLAYER_COLORS[player.color];
+                if (!player.alive) dot.style.opacity = '0.3';
+                
+                const hearts = document.createElement('span');
+                hearts.className = 'hearts';
+                hearts.textContent = '♥'.repeat(MAX_HITS - player.hits);
+                
+                const you = pid === playerId ? ' (you)' : '';
+                
+                div.appendChild(dot);
+                div.innerHTML += `<span>${you}</span>`;
+                div.appendChild(hearts);
+                playersList.appendChild(div);
+            });
+
+            // Update speed display
+            if (gameState.currentSpeed) {
+                const speedMultiplier = (INITIAL_SPIKE_INTERVAL / gameState.currentSpeed).toFixed(1);
+                gameSpeedDisplay.textContent = `Speed: ${speedMultiplier}x`;
+            }
+        }
+
+        // Render arena
+        function renderArena() {
+            arena.innerHTML = '';
+            arena.style.gridTemplateColumns = `repeat(${GRID_SIZE}, 1fr)`;
+
+            const warningSpikes = gameState.spikes?.filter(s => s.warning) || [];
+            const activeSpikes = gameState.spikes?.filter(s => !s.warning && s.active) || [];
+
+            for (let y = 0; y < GRID_SIZE; y++) {
+                for (let x = 0; x < GRID_SIZE; x++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.x = x;
+                    cell.dataset.y = y;
+
+                    // Check if obstacle
+                    if (isObstacle(x, y)) {
+                        cell.classList.add('obstacle');
+                    }
+
+                    // Check for warnings
+                    warningSpikes.forEach(spike => {
+                        if (spike.direction === 'horizontal' && spike.row === y) {
+                            cell.classList.add('warning-row');
+                        }
+                        if (spike.direction === 'vertical' && spike.col === x) {
+                            cell.classList.add('warning-col');
+                        }
+                    });
+
+                    // Check for active spikes
+                    activeSpikes.forEach(spike => {
+                        if (spike.direction === 'horizontal' && spike.row === y) {
+                            // Spike at current position
+                            if (spike.fromLeft && x <= spike.position && !isObstacleBlocking(spike, x, y)) {
+                                const spikeEl = document.createElement('div');
+                                spikeEl.className = 'spike spike-horizontal';
+                                cell.appendChild(spikeEl);
+                            } else if (!spike.fromLeft && x >= spike.position && !isObstacleBlocking(spike, x, y)) {
+                                const spikeEl = document.createElement('div');
+                                spikeEl.className = 'spike spike-horizontal';
+                                cell.appendChild(spikeEl);
+                            }
+                        }
+                        if (spike.direction === 'vertical' && spike.col === x) {
+                            if (spike.fromTop && y <= spike.position && !isObstacleBlocking(spike, x, y)) {
+                                const spikeEl = document.createElement('div');
+                                spikeEl.className = 'spike spike-vertical';
+                                cell.appendChild(spikeEl);
+                            } else if (!spike.fromTop && y >= spike.position && !isObstacleBlocking(spike, x, y)) {
+                                const spikeEl = document.createElement('div');
+                                spikeEl.className = 'spike spike-vertical';
+                                cell.appendChild(spikeEl);
+                            }
+                        }
+                    });
+
+                    arena.appendChild(cell);
+                }
+            }
+
+            // Render players
+            Object.entries(gameState.players || {}).forEach(([pid, player]) => {
+                const cell = arena.querySelector(`[data-x="${player.x}"][data-y="${player.y}"]`);
+                if (cell) {
+                    const playerEl = document.createElement('div');
+                    playerEl.className = 'player' + (player.alive ? '' : ' dead');
+                    playerEl.style.background = PLAYER_COLORS[player.color];
+                    playerEl.style.boxShadow = `0 0 15px ${PLAYER_COLORS[player.color]}`;
+                    if (pid === playerId) {
+                        playerEl.textContent = '★';
+                    }
+                    cell.appendChild(playerEl);
+                }
+            });
+        }
+
+        // Check if obstacle blocks spike at position
+        function isObstacleBlocking(spike, x, y) {
+            if (spike.direction === 'horizontal') {
+                // Check all cells between spike start and current position
+                if (spike.fromLeft) {
+                    for (let checkX = 0; checkX < x; checkX++) {
+                        if (isObstacle(checkX, y)) return true;
+                    }
+                } else {
+                    for (let checkX = GRID_SIZE - 1; checkX > x; checkX--) {
+                        if (isObstacle(checkX, y)) return true;
+                    }
+                }
+            } else {
+                if (spike.fromTop) {
+                    for (let checkY = 0; checkY < y; checkY++) {
+                        if (isObstacle(x, checkY)) return true;
+                    }
+                } else {
+                    for (let checkY = GRID_SIZE - 1; checkY > y; checkY--) {
+                        if (isObstacle(x, checkY)) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // Start spike generation loop (host only)
+        function startSpikeLoop() {
+            const spawnSpike = async () => {
+                if (!gameState || gameState.state !== 'playing') return;
+
+                // Increase speed over time
+                const elapsed = Date.now() - gameState.gameStartTime;
+                const speedReduction = Math.min(elapsed / 60000, 1) * (INITIAL_SPIKE_INTERVAL - MIN_SPIKE_INTERVAL);
+                const currentSpeed = Math.max(INITIAL_SPIKE_INTERVAL - speedReduction, MIN_SPIKE_INTERVAL);
+
+                // Create new spike with warning
+                const isHorizontal = Math.random() > 0.5;
+                const fromStart = Math.random() > 0.5;
+                
+                const newSpike = {
+                    id: Date.now(),
+                    direction: isHorizontal ? 'horizontal' : 'vertical',
+                    row: isHorizontal ? Math.floor(Math.random() * GRID_SIZE) : null,
+                    col: !isHorizontal ? Math.floor(Math.random() * GRID_SIZE) : null,
+                    fromLeft: isHorizontal ? fromStart : null,
+                    fromTop: !isHorizontal ? fromStart : null,
+                    position: fromStart ? 0 : GRID_SIZE - 1,
+                    warning: true,
+                    active: false
+                };
+
+                // Add warning
+                const currentSpikes = gameState.spikes || [];
+                await gameRef.update({
+                    spikes: [...currentSpikes.filter(s => s.active), newSpike],
+                    currentSpeed: currentSpeed
+                });
+
+                // After warning time, activate spike
+                setTimeout(async () => {
+                    const snap = await gameRef.once('value');
+                    const state = snap.val();
+                    if (!state || state.state !== 'playing') return;
+
+                    const updatedSpikes = (state.spikes || []).map(s => 
+                        s.id === newSpike.id ? {...s, warning: false, active: true} : s
+                    );
+                    await gameRef.update({ spikes: updatedSpikes });
+
+                    // Animate spike movement
+                    animateSpike(newSpike.id, newSpike.direction, newSpike.fromLeft ?? newSpike.fromTop, newSpike.row ?? newSpike.col);
+                }, WARNING_TIME);
+
+                // Schedule next spike
+                spikeInterval = setTimeout(spawnSpike, currentSpeed);
+            };
+
+            spawnSpike();
+        }
+
+        // Animate spike across grid
+        async function animateSpike(spikeId, direction, fromStart, line) {
+            for (let i = 0; i < GRID_SIZE; i++) {
+                const pos = fromStart ? i : GRID_SIZE - 1 - i;
+                
+                const snap = await gameRef.once('value');
+                const state = snap.val();
+                if (!state || state.state !== 'playing') return;
+
+                // Update spike position
+                const updatedSpikes = (state.spikes || []).map(s => 
+                    s.id === spikeId ? {...s, position: pos} : s
+                );
+                
+                // Check player hits
+                const hitPlayers = {};
+                Object.entries(state.players || {}).forEach(([pid, player]) => {
+                    if (!player.alive) return;
+                    
+                    const playerLine = direction === 'horizontal' ? player.y : player.x;
+                    const playerPos = direction === 'horizontal' ? player.x : player.y;
+                    
+                    if (playerLine === line) {
+                        // Check if player is at spike position and not behind obstacle
+                        const spikeReached = fromStart ? playerPos <= pos : playerPos >= pos;
+                        if (spikeReached && !isPlayerBehindObstacle(player, direction, fromStart, line)) {
+                            hitPlayers[pid] = {
+                                ...player,
+                                hits: player.hits + 1,
+                                alive: player.hits + 1 < MAX_HITS
+                            };
+                        }
+                    }
+                });
+
+                await gameRef.update({
+                    spikes: updatedSpikes,
+                    players: {...state.players, ...hitPlayers}
+                });
+
+                await new Promise(r => setTimeout(r, SPIKE_SPEED));
+            }
+
+            // Remove spike after crossing
+            const snap = await gameRef.once('value');
+            const state = snap.val();
+            if (state) {
+                const remainingSpikes = (state.spikes || []).filter(s => s.id !== spikeId);
+                await gameRef.update({ spikes: remainingSpikes });
+            }
+        }
+
+        // Check if player is protected by obstacle
+        function isPlayerBehindObstacle(player, direction, fromStart, line) {
+            if (direction === 'horizontal') {
+                if (fromStart) {
+                    // Spike from left - check obstacles to the left of player
+                    for (let x = 0; x < player.x; x++) {
+                        if (isObstacle(x, line)) return true;
+                    }
+                } else {
+                    // Spike from right
+                    for (let x = GRID_SIZE - 1; x > player.x; x--) {
+                        if (isObstacle(x, line)) return true;
+                    }
+                }
+            } else {
+                if (fromStart) {
+                    for (let y = 0; y < player.y; y++) {
+                        if (isObstacle(line, y)) return true;
+                    }
+                } else {
+                    for (let y = GRID_SIZE - 1; y > player.y; y--) {
+                        if (isObstacle(line, y)) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // Check for winner
+        function checkWinner() {
+            if (!gameState || !gameState.players) return;
+
+            const alivePlayers = Object.entries(gameState.players).filter(([_, p]) => p.alive);
+            
+            if (alivePlayers.length <= 1 && Object.keys(gameState.players).length > 1) {
+                const winner = alivePlayers[0];
+                if (isHost) {
+                    gameRef.update({
+                        state: 'finished',
+                        winner: winner ? winner[0] : null
+                    });
+                }
+            }
+        }
+
+        // Show winner
+        function showWinner() {
+            clearTimeout(spikeInterval);
+            winnerOverlay.style.display = 'flex';
+
+            if (gameState.winner) {
+                const isMe = gameState.winner === playerId;
+                const winnerColor = PLAYER_COLORS[gameState.players[gameState.winner].color];
+                winnerText.style.color = winnerColor;
+                winnerText.textContent = isMe ? 'YOU WIN!' : 'GAME OVER';
+            } else {
+                winnerText.style.color = 'var(--neon-red)';
+                winnerText.textContent = 'DRAW!';
+            }
+        }
+
+        // Play again
+        document.getElementById('play-again-btn').addEventListener('click', () => {
+            window.location.reload();
+        });
+
+        // Movement
+        function move(dx, dy) {
+            if (!gameState || gameState.state !== 'playing') return;
+            const me = gameState.players[playerId];
+            if (!me || !me.alive) return;
+
+            let newX = me.x + dx;
+            let newY = me.y + dy;
+
+            // Boundary check
+            if (newX < 0 || newX >= GRID_SIZE || newY < 0 || newY >= GRID_SIZE) return;
+
+            // Obstacle check
+            if (isObstacle(newX, newY)) return;
+
+            // Check for other player (push mechanic)
+            const otherPlayer = Object.entries(gameState.players).find(([pid, p]) => 
+                pid !== playerId && p.alive && p.x === newX && p.y === newY
+            );
+
+            if (otherPlayer) {
+                const [otherId, other] = otherPlayer;
+                const pushX = other.x + dx;
+                const pushY = other.y + dy;
+
+                // Can push if destination is valid
+                if (pushX >= 0 && pushX < GRID_SIZE && pushY >= 0 && pushY < GRID_SIZE && !isObstacle(pushX, pushY)) {
+                    // Check if pushed into spike
+                    const inSpike = checkPositionInSpike(pushX, pushY);
+                    
+                    const updates = {
+                        [`players/${playerId}/x`]: newX,
+                        [`players/${playerId}/y`]: newY,
+                        [`players/${otherId}/x`]: pushX,
+                        [`players/${otherId}/y`]: pushY
+                    };
+
+                    if (inSpike) {
+                        updates[`players/${otherId}/hits`] = other.hits + 1;
+                        if (other.hits + 1 >= MAX_HITS) {
+                            updates[`players/${otherId}/alive`] = false;
+                        }
+                    }
+
+                    gameRef.update(updates);
+                }
+            } else {
+                // Normal move
+                gameRef.update({
+                    [`players/${playerId}/x`]: newX,
+                    [`players/${playerId}/y`]: newY
+                });
+            }
+        }
+
+        // Check if position is in active spike path
+        function checkPositionInSpike(x, y) {
+            if (!gameState || !gameState.spikes) return false;
+
+            return gameState.spikes.some(spike => {
+                if (!spike.active) return false;
+
+                if (spike.direction === 'horizontal' && spike.row === y) {
+                    const inPath = spike.fromLeft ? x <= spike.position : x >= spike.position;
+                    return inPath && !isPlayerBehindObstacle({x, y}, 'horizontal', spike.fromLeft, spike.row);
+                }
+                if (spike.direction === 'vertical' && spike.col === x) {
+                    const inPath = spike.fromTop ? y <= spike.position : y >= spike.position;
+                    return inPath && !isPlayerBehindObstacle({x, y}, 'vertical', spike.fromTop, spike.col);
+                }
+                return false;
+            });
+        }
+
+        // Controls
+        document.getElementById('up').addEventListener('click', () => move(0, -1));
+        document.getElementById('down').addEventListener('click', () => move(0, 1));
+        document.getElementById('left').addEventListener('click', () => move(-1, 0));
+        document.getElementById('right').addEventListener('click', () => move(1, 0));
+
+        // Keyboard controls
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowUp' || e.key === 'w') move(0, -1);
+            if (e.key === 'ArrowDown' || e.key === 's') move(0, 1);
+            if (e.key === 'ArrowLeft' || e.key === 'a') move(-1, 0);
+            if (e.key === 'ArrowRight' || e.key === 'd') move(1, 0);
+        });
+
+        // Swipe controls for mobile
+        let touchStartX = 0;
+        let touchStartY = 0;
+
+        document.addEventListener('touchstart', (e) => {
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+        }, { passive: true });
+
+        document.addEventListener('touchend', (e) => {
+            const touchEndX = e.changedTouches[0].clientX;
+            const touchEndY = e.changedTouches[0].clientY;
+            
+            const dx = touchEndX - touchStartX;
+            const dy = touchEndY - touchStartY;
+            
+            const minSwipe = 30;
+            
+            if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > minSwipe) {
+                move(dx > 0 ? 1 : -1, 0);
+            } else if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > minSwipe) {
+                move(0, dy > 0 ? 1 : -1);
+            }
+        }, { passive: true });
+    </script>
+</body>
+</html>
